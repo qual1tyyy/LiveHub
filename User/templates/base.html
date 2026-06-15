@@ -1,0 +1,71 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}LiveHub{% endblock %}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{% static 'css/livehub.css' %}">
+    {% block extra_head %}{% endblock %}
+</head>
+<body>
+<div class="app-shell">
+    <header class="site-header">
+        <nav class="navbar">
+            <a class="brand" href="{% url 'home' %}">
+                <span class="brand-mark">LH</span>
+                <span>
+                    <span class="brand-title">LiveHub</span>
+                    <span class="brand-subtitle">Esports betting</span>
+                </span>
+            </a>
+
+            {% url 'matches_page' as matches_url %}
+            {% url 'live' as live_url %}
+
+            <div class="nav-links">
+                <a class="nav-link" href="{% url 'home' %}">Главная</a>
+
+                {% if matches_url %}
+                    <a class="nav-link" href="{{ matches_url }}">Матчи</a>
+                {% endif %}
+
+                {% if live_url %}
+                    <a class="nav-link" href="{{ live_url }}">Live</a>
+                {% endif %}
+
+                {% if request.user.is_authenticated %}
+                    <div class="nav-user">
+                        <span class="user-avatar">{{ request.user.username|first|upper }}</span>
+                        <span>{{ request.user.username }}</span>
+                    </div>
+                    <a class="nav-link danger" href="{% url 'signout' %}">Выйти</a>
+                {% else %}
+                    <a class="nav-link" href="{% url 'signin' %}">Войти</a>
+                    <a class="nav-cta" href="{% url 'signup' %}">Создать аккаунт</a>
+                {% endif %}
+            </div>
+        </nav>
+    </header>
+
+    <main class="main-content">
+        {% block content %}{% endblock %}
+    </main>
+
+    <footer class="footer">
+        <div class="footer-inner">
+            <div>© LiveHub — киберспорт, live-матчи и интерфейс ставок.</div>
+            <div class="footer-badges">
+                <span class="badge live">Live tracking</span>
+                <span class="badge">CS2</span>
+                <span class="badge">PandaScore API</span>
+            </div>
+        </div>
+    </footer>
+</div>
+{% block scripts %}{% endblock %}
+</body>
+</html>

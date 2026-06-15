@@ -1,0 +1,290 @@
+{% extends 'base.html' %}
+{% block title %}Матчи CS2 — LiveHub{% endblock %}
+
+{% block content %}
+<section class="hero">
+    <div class="hero-inner">
+        <div>
+            <span class="kicker">CS2 match center</span>
+            <h1 class="hero-title">Матчи, коэффициенты и <span class="gradient-text">ставочный купон</span></h1>
+            <p class="hero-copy">Карточки берут данные из `/notifications/matches/`. Кнопки ставок пока работают как front-end купон: для реальной ставки нужно подключить endpoint в приложении `betting`.</p>
+            <div class="hero-actions">
+                <button class="btn btn-primary" type="button" onclick="loadMatches()">Обновить матчи</button>
+                {% url 'live' as live_url %}
+                {% if live_url %}<a class="btn btn-secondary" href="{{ live_url }}">Live-центр</a>{% endif %}
+            </div>
+        </div>
+
+        <aside class="hero-panel">
+            <div class="panel-top">
+                <h2 class="panel-title">Market pulse</h2>
+                <span class="badge live">CS2</span>
+            </div>
+            <div class="odds-card">
+                <div class="odds-meta"><span>Средний коэффициент</span><span>demo</span></div>
+                <div class="odds-teams"><span>Underdog</span><span class="vs">/</span><span>Favorite</span></div>
+                <div class="odds-row">
+                    <button class="odd-btn" type="button"><strong>2.35</strong><span>High risk</span></button>
+                    <button class="odd-btn" type="button"><strong>1.88</strong><span>Balanced</span></button>
+                    <button class="odd-btn" type="button"><strong>1.42</strong><span>Safe</span></button>
+                </div>
+            </div>
+        </aside>
+    </div>
+</section>
+
+<section class="section">
+    <div class="section-head">
+        <div>
+            <h2 class="section-title">CS2 матчи</h2>
+            <p class="section-subtitle">Фильтр по статусу, поиск по командам и турнирам, быстрый демо-купон ставки.</p>
+        </div>
+    </div>
+
+    <div class="matches-toolbar">
+        <div class="filters">
+            <button class="filter-btn active" type="button" onclick="setFilter('all', this)">Все</button>
+            <button class="filter-btn" type="button" onclick="setFilter('running', this)">Live</button>
+            <button class="filter-btn" type="button" onclick="setFilter('not_started', this)">Предстоящие</button>
+            <button class="filter-btn" type="button" onclick="setFilter('finished', this)">Завершенные</button>
+        </div>
+
+        <div class="search-box">
+            <input id="matchSearch" type="search" placeholder="Поиск: команда, турнир..." oninput="renderMatches()">
+        </div>
+    </div>
+
+    <div class="matches-layout">
+        <div id="matches" class="matches-grid">
+            <div class="loading-state">Загрузка матчей...</div>
+        </div>
+
+        <aside class="bet-slip">
+            <div class="bet-slip-head">
+                <h3 class="bet-slip-title">Купон ставки</h3>
+                <p class="bet-slip-subtitle">Front-end демо. Backend можно подключить позже.</p>
+            </div>
+            <div class="bet-slip-body">
+                <div id="selectedBet" class="selected-bet">Выбери исход в карточке матча.</div>
+                <div class="bet-field">
+                    <label for="stakeAmount">Сумма ставки, ₽</label>
+                    <input id="stakeAmount" type="number" min="0" step="50" value="500" oninput="updatePotentialWin()">
+                </div>
+                <div class="bet-total">
+                    <span>Возможный выигрыш</span>
+                    <strong id="potentialWin">0 ₽</strong>
+                </div>
+                <button class="btn btn-primary" style="width: 100%; margin-top: 16px;" type="button" onclick="fakePlaceBet()">Оформить демо-ставку</button>
+            </div>
+        </aside>
+    </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    let allMatches = [];
+    let currentFilter = 'all';
+    let selectedBet = null;
+
+    function escapeHTML(value) {
+        if (value === null || value === undefined) return "";
+        return String(value)
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, "&#039;");
+    }
+
+    async function loadMatches() {
+        const container = document.getElementById('matches');
+        container.innerHTML = `<div class="loading-state">Загрузка матчей...</div>`;
+
+        try {
+            const response = await fetch('/notifications/matches/');
+            allMatches = await response.json();
+            renderMatches();
+        } catch (error) {
+            container.innerHTML = `<div class="alert error"><strong>Ошибка загрузки:</strong> ${escapeHTML(error)}</div>`;
+        }
+    }
+
+    function setFilter(status, button) {
+        currentFilter = status;
+        document.querySelectorAll('.filter-btn').forEach(btn => btn.classList.remove('active'));
+        button.classList.add('active');
+        renderMatches();
+    }
+
+    function renderMatches() {
+        const container = document.getElementById('matches');
+        const search = document.getElementById('matchSearch').value.trim().toLowerCase();
+
+        let matches = Array.isArray(allMatches) ? allMatches : [];
+
+        if (currentFilter !== 'all') {
+            matches = matches.filter(match => match.status === currentFilter);
+        }
+
+        if (search) {
+            matches = matches.filter(match => {
+                const values = [
+                    match.tournament?.name,
+                    match.team_1?.name,
+                    match.team_2?.name,
+                    match.team_1?.acronym,
+                    match.team_2?.acronym,
+                    match.status
+                ].join(' ').toLowerCase();
+                return values.includes(search);
+            });
+        }
+
+        if (!matches.length) {
+            container.innerHTML = `<div class="empty-state">Матчи не найдены. Запусти <code>python manage.py sync_pandascore</code>, если база пустая.</div>`;
+            return;
+        }
+
+        container.innerHTML = matches.map(match => createMatchCard(match)).join('');
+    }
+
+    function createMatchCard(match) {
+        const team1 = match.team_1;
+        const team2 = match.team_2;
+        const tournament = match.tournament;
+        const odd1 = getOdd(match, 1);
+        const odd2 = getOdd(match, 2);
+
+        return `
+            <article class="match-card">
+                <div class="match-card-inner">
+                    <div class="match-header">
+                        ${tournament?.image_url ? `<img class="tournament-logo" src="${escapeHTML(tournament.image_url)}" alt="${escapeHTML(tournament.name || '')}">` : `<div class="logo-placeholder">CS</div>`}
+                        <div>
+                            <div class="tournament-name">${escapeHTML(tournament?.name || 'Unknown tournament')}</div>
+                            <div class="match-date">${formatDate(match.starts_at)}</div>
+                        </div>
+                        <div class="status-pill ${escapeHTML(match.status || '')}">${getStatusText(match.status)}</div>
+                    </div>
+
+                    <div class="teams">
+                        ${renderTeam(team1)}
+                        <div class="score-box">
+                            <div class="score">${Number(match.score_1 || 0)}:${Number(match.score_2 || 0)}</div>
+                            <div class="best-of">BO${Number(match.best_of || 3)}</div>
+                        </div>
+                        ${renderTeam(team2)}
+                    </div>
+
+                    <div class="odds-row">
+                        <button class="odd-btn" type="button" onclick='selectBet(${JSON.stringify(createBetPayload(match, team1, odd1)).replace(/'/g, "&#039;")})'>
+                            <strong>${odd1.toFixed(2)}</strong><span>${escapeHTML(team1?.name || 'Team 1')}</span>
+                        </button>
+                        <button class="odd-btn" type="button" onclick='selectBet(${JSON.stringify(createBetPayload(match, null, 2.10, "Тотал карт +2.5")).replace(/'/g, "&#039;")})'>
+                            <strong>2.10</strong><span>Тотал +2.5</span>
+                        </button>
+                        <button class="odd-btn" type="button" onclick='selectBet(${JSON.stringify(createBetPayload(match, team2, odd2)).replace(/'/g, "&#039;")})'>
+                            <strong>${odd2.toFixed(2)}</strong><span>${escapeHTML(team2?.name || 'Team 2')}</span>
+                        </button>
+                    </div>
+
+                    <div class="winner-line">${match.winner ? `Победитель: ${escapeHTML(match.winner.name)}` : '&nbsp;'}</div>
+
+                    <div class="match-actions">
+                        <button class="bet-button" type="button" onclick='selectBet(${JSON.stringify(createBetPayload(match, team1 || team2, odd1)).replace(/'/g, "&#039;")})'>Сделать ставку</button>
+                        ${match.stream_url ? `<a class="stream-link" href="${escapeHTML(match.stream_url)}" target="_blank" rel="noopener">Смотреть</a>` : `<span class="stream-link">Нет стрима</span>`}
+                    </div>
+                </div>
+            </article>
+        `;
+    }
+
+    function renderTeam(team) {
+        if (!team) {
+            return `
+                <div class="team">
+                    <div class="logo-placeholder">TBD</div>
+                    <div class="team-name">Команда неизвестна</div>
+                    <div class="team-acronym">TBD</div>
+                </div>
+            `;
+        }
+
+        return `
+            <div class="team">
+                ${team.image_url ? `<img class="team-logo" src="${escapeHTML(team.image_url)}" alt="${escapeHTML(team.name)}">` : `<div class="logo-placeholder">${getInitials(team.name)}</div>`}
+                <div class="team-name">${escapeHTML(team.name)}</div>
+                <div class="team-acronym">${escapeHTML(team.acronym || '')}</div>
+            </div>
+        `;
+    }
+
+    function getOdd(match, side) {
+        const seed = Number(match.external_id || match.id || 1) + side * 17;
+        return 1.35 + ((seed % 95) / 100);
+    }
+
+    function createBetPayload(match, team, odd, marketLabel) {
+        return {
+            matchId: match.id,
+            matchName: `${match.team_1?.name || 'TBD'} vs ${match.team_2?.name || 'TBD'}`,
+            tournament: match.tournament?.name || 'Unknown tournament',
+            pick: marketLabel || team?.name || 'Исход',
+            odd: Number(odd)
+        };
+    }
+
+    function selectBet(bet) {
+        selectedBet = bet;
+        document.getElementById('selectedBet').innerHTML = `
+            <strong>${escapeHTML(bet.pick)}</strong><br>
+            <span>${escapeHTML(bet.matchName)}</span><br>
+            <span>${escapeHTML(bet.tournament)}</span><br>
+            <span>Коэффициент: <strong style="color: var(--neon);">${Number(bet.odd).toFixed(2)}</strong></span>
+        `;
+        updatePotentialWin();
+    }
+
+    function updatePotentialWin() {
+        const stake = Number(document.getElementById('stakeAmount').value || 0);
+        const win = selectedBet ? stake * Number(selectedBet.odd || 0) : 0;
+        document.getElementById('potentialWin').textContent = `${win.toFixed(0)} ₽`;
+    }
+
+    function fakePlaceBet() {
+        if (!selectedBet) {
+            alert('Сначала выбери исход матча.');
+            return;
+        }
+        alert('Демо-ставка выбрана. Для реальной ставки подключи backend endpoint в приложении betting.');
+    }
+
+    function getStatusText(status) {
+        if (status === 'running') return 'LIVE';
+        if (status === 'finished') return 'Завершен';
+        if (status === 'not_started') return 'Скоро';
+        if (status === 'cancelled') return 'Отменен';
+        return escapeHTML(status || 'unknown');
+    }
+
+    function formatDate(dateString) {
+        if (!dateString) return 'Дата неизвестна';
+        const date = new Date(dateString);
+        return date.toLocaleString('ru-RU', {
+            day: '2-digit',
+            month: '2-digit',
+            year: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit'
+        });
+    }
+
+    function getInitials(name) {
+        if (!name) return 'TBD';
+        return name.trim().split(' ').map(word => word[0]).join('').slice(0, 3).toUpperCase();
+    }
+
+    loadMatches();
+</script>
+{% endblock %}

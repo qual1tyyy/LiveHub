@@ -1,0 +1,38 @@
+{% extends 'base.html' %}
+{% block title %}Вход — LiveHub{% endblock %}
+
+{% block content %}
+<section class="auth-layout">
+    <div class="auth-visual">
+        <span class="kicker">Access terminal</span>
+        <h1 class="hero-title">Вход в <span class="gradient-text">LiveHub</span></h1>
+        <p class="hero-copy">Зайди в аккаунт, чтобы открыть кабинет, матчи, live-центр и интерфейс ставок.</p>
+    </div>
+
+    <div class="auth-card">
+        <h2 class="auth-title">С возвращением</h2>
+        <p class="auth-copy">Введи данные аккаунта для входа.</p>
+
+        {% if error_message %}
+            <div class="alert error"><strong>Ошибка:</strong> {{ error_message }}</div>
+        {% endif %}
+
+        <form class="form-stack" method="post">
+            {% csrf_token %}
+            {% for field in form %}
+                <div class="field-group">
+                    <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                    {{ field }}
+                    {% for error in field.errors %}
+                        <div class="form-error">{{ error }}</div>
+                    {% endfor %}
+                </div>
+            {% endfor %}
+
+            <button class="btn btn-primary" type="submit">Войти</button>
+        </form>
+
+        <p class="auth-switch">Нет аккаунта? <a href="{% url 'signup' %}">Зарегистрироваться</a></p>
+    </div>
+</section>
+{% endblock %}

@@ -1,0 +1,124 @@
+{% extends 'base.html' %}
+{% block title %}LiveHub — главная{% endblock %}
+
+{% block content %}
+<section class="hero">
+    <div class="hero-inner">
+        <div>
+            <span class="kicker">CS2 · Live · Bets</span>
+            <h1 class="hero-title">Киберспорт <span class="gradient-text">на максималках</span></h1>
+            <p class="hero-copy">
+                LiveHub собирает матчи, команды, турниры и быстрый интерфейс ставок в одном неоновом кабинете.
+                Следи за CS2-матчами, смотри трансляции и готовь купон за пару кликов.
+            </p>
+
+            <div class="hero-actions">
+                {% url 'matches_page' as matches_url %}
+                {% url 'live' as live_url %}
+                {% if matches_url %}<a class="btn btn-primary" href="{{ matches_url }}">Смотреть матчи</a>{% endif %}
+                {% if live_url %}<a class="btn btn-secondary" href="{{ live_url }}">Live-центр</a>{% endif %}
+                {% if not request.user.is_authenticated %}<a class="btn btn-secondary" href="{% url 'signup' %}">Зарегистрироваться</a>{% endif %}
+            </div>
+        </div>
+
+        <aside class="hero-panel">
+            <div class="panel-top">
+                <h2 class="panel-title">Горячий купон</h2>
+                <span class="badge live">LIVE</span>
+            </div>
+
+            <div class="odds-card">
+                <div class="odds-meta"><span>CS2 · BO3</span><span>Сегодня</span></div>
+                <div class="odds-teams"><span>NAVI</span><span class="vs">VS</span><span>Spirit</span></div>
+                <div class="odds-row">
+                    <button class="odd-btn" type="button"><strong>1.82</strong><span>П1</span></button>
+                    <button class="odd-btn" type="button"><strong>2.10</strong><span>Тотал +</span></button>
+                    <button class="odd-btn" type="button"><strong>1.96</strong><span>П2</span></button>
+                </div>
+            </div>
+
+            <div class="odds-card">
+                <div class="odds-meta"><span>CS2 · Playoffs</span><span>Скоро</span></div>
+                <div class="odds-teams"><span>FaZe</span><span class="vs">VS</span><span>G2</span></div>
+                <div class="odds-row">
+                    <button class="odd-btn" type="button"><strong>1.74</strong><span>П1</span></button>
+                    <button class="odd-btn" type="button"><strong>2.35</strong><span>Карты 3</span></button>
+                    <button class="odd-btn" type="button"><strong>2.08</strong><span>П2</span></button>
+                </div>
+            </div>
+        </aside>
+    </div>
+</section>
+
+<section class="stats-grid">
+    <div class="stat-card"><span class="stat-value">24/7</span><span class="stat-label">обновление live-матчей</span></div>
+    <div class="stat-card"><span class="stat-value">CS2</span><span class="stat-label">основная дисциплина</span></div>
+    <div class="stat-card"><span class="stat-value">BO3</span><span class="stat-label">удобный формат карточек</span></div>
+    <div class="stat-card"><span class="stat-value">API</span><span class="stat-label">данные из Django</span></div>
+</section>
+
+<section class="section grid-2">
+    <div class="card">
+        <div class="card-body">
+            {% if messages %}
+                <div class="alerts">
+                    {% for message in messages %}
+                        <div class="alert">{{ message }}</div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+
+            {% if request.user.is_authenticated %}
+                <span class="kicker">Личный кабинет</span>
+                <h2 class="section-title">Добро пожаловать, {{ request.user.username }}!</h2>
+                <p class="section-subtitle">Текущая роль в системе: <strong>{{ request.user.get_role_display }}</strong></p>
+
+                <div class="profile-strip section">
+                    <div class="profile-item"><span>Статус</span><strong>{{ request.user.get_role_display }}</strong></div>
+                    <div class="profile-item"><span>Аккаунт</span><strong>{{ request.user.username }}</strong></div>
+                    <div class="profile-item"><span>Режим</span><strong>Online</strong></div>
+                </div>
+            {% else %}
+                <span class="kicker">Старт</span>
+                <h2 class="section-title">Войди или создай аккаунт</h2>
+                <p class="section-subtitle">После авторизации откроется кабинет игрока, баланс и доступ к игровым функциям проекта.</p>
+                <div class="hero-actions">
+                    <a class="btn btn-primary" href="{% url 'signin' %}">Войти</a>
+                    <a class="btn btn-secondary" href="{% url 'signup' %}">Регистрация</a>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+
+    {% if request.user.is_authenticated and request.user.is_viewer %}
+        <div class="upgrade-card card">
+            <div class="card-body">
+                <span class="kicker">Upgrade</span>
+                <h3 class="card-title">Стать Игроком</h3>
+                <p class="card-copy">Подтверди код по почте и повысь статус аккаунта, чтобы участвовать в матчах и игровых сценариях.</p>
+                <a class="btn btn-primary" href="{% url 'send_verification_code' %}">Получить код</a>
+            </div>
+        </div>
+    {% elif request.user.is_authenticated and request.user.is_player %}
+        <div class="card">
+            <div class="card-body">
+                <span class="kicker">Player profile</span>
+                <h3 class="card-title">Игровой профиль</h3>
+                <div class="profile-strip section">
+                    <div class="profile-item"><span>Баланс</span><strong>{{ request.user.player_profile.balance }} ₽</strong></div>
+                    <div class="profile-item"><span>Победы</span><strong>{{ request.user.player_profile.total_wins }}</strong></div>
+                    <div class="profile-item"><span>Ранг</span><strong>Player</strong></div>
+                </div>
+            </div>
+        </div>
+    {% else %}
+        <div class="card">
+            <div class="card-body">
+                <span class="kicker">Features</span>
+                <h3 class="card-title">Что внутри</h3>
+                <p class="card-copy">Адаптивный дизайн, неоновые карточки матчей, live-обновление, будущий купон ставок и готовая база для расширения проекта.</p>
+            </div>
+        </div>
+    {% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,42 @@
+{% extends 'base.html' %}
+{% block title %}Верификация — LiveHub{% endblock %}
+
+{% block content %}
+<section class="verify-code">
+    <div class="card">
+        <div class="card-body">
+            <span class="kicker">Verification</span>
+            <h1 class="section-title">Активация статуса Игрока</h1>
+            <p class="section-subtitle">Мы сгенерировали проверочный код для смены роли. Введи его ниже, чтобы активировать игровой профиль.</p>
+
+            {% if messages %}
+                <div class="alerts section">
+                    {% for message in messages %}
+                        <div class="alert">{{ message }}</div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+
+            <form class="form-stack" method="post">
+                {% csrf_token %}
+                <div class="field-group code-input-wrap">
+                    {{ form.code.label_tag }}
+                    {{ form.code }}
+                    {% if form.code.errors %}
+                        {% for error in form.code.errors %}
+                            <div class="form-error">{{ error }}</div>
+                        {% endfor %}
+                    {% endif %}
+                </div>
+
+                <button class="btn btn-primary" type="submit">Активировать статус Игрока</button>
+            </form>
+
+            <p class="auth-switch">
+                Код устарел или не пришёл?
+                <a href="{% url 'send_verification_code' %}">Запросить повторно</a>
+            </p>
+        </div>
+    </div>
+</section>
+{% endblock %}

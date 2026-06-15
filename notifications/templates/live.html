@@ -1,0 +1,660 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Live матчи | LiveHub{% endblock %}
+
+{% block content %}
+<section class="live-page">
+    <div class="live-hero">
+        <div>
+            <p class="eyebrow">LiveHub / киберспорт в реальном времени</p>
+            <h1>Live-матчи</h1>
+            <p class="hero-text">
+                Следи за текущими матчами, счётом, турнирами, составом команд и доступными live-данными PandaScore.
+            </p>
+        </div>
+
+        <div class="hero-panel">
+            <span class="pulse-dot"></span>
+            <div>
+                <strong id="liveCount">0</strong>
+                <span>активных матчей</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="live-toolbar">
+        <div class="search-box">
+            <span>⌕</span>
+            <input id="searchInput" type="text" placeholder="Поиск команды, лиги или турнира...">
+        </div>
+
+        <div class="toolbar-actions">
+            <button class="filter-chip active" data-filter="all">Все</button>
+            <button class="filter-chip" data-filter="running">LIVE</button>
+            <button class="filter-chip" data-filter="not_started">Скоро</button>
+            <button class="filter-chip" data-filter="finished">Завершены</button>
+            <button class="refresh-btn" onclick="loadMatches(true)">Обновить</button>
+        </div>
+    </div>
+
+    <div id="statusLine" class="status-line">Загрузка live-матчей...</div>
+    <div id="matches" class="live-grid"></div>
+</section>
+
+<style>
+    .live-page {
+        max-width: 1260px;
+        margin: 0 auto;
+        padding: 34px 20px 60px;
+    }
+
+    .live-hero {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 280px;
+        gap: 22px;
+        align-items: stretch;
+        margin-bottom: 24px;
+    }
+
+    .live-hero > div:first-child,
+    .hero-panel,
+    .live-toolbar,
+    .live-card {
+        position: relative;
+        overflow: hidden;
+        border: 1px solid rgba(255,255,255,.1);
+        background:
+            radial-gradient(circle at top left, rgba(124,58,237,.26), transparent 32%),
+            linear-gradient(135deg, rgba(18,24,38,.96), rgba(10,14,24,.96));
+        border-radius: 28px;
+        box-shadow: 0 24px 70px rgba(0,0,0,.32);
+    }
+
+    .live-hero > div:first-child {
+        padding: 34px;
+    }
+
+    .eyebrow {
+        color: #22d3ee;
+        text-transform: uppercase;
+        letter-spacing: .14em;
+        font-size: 12px;
+        font-weight: 800;
+        margin: 0 0 12px;
+    }
+
+    .live-hero h1 {
+        font-size: clamp(38px, 6vw, 72px);
+        margin: 0;
+        line-height: .95;
+        letter-spacing: -0.06em;
+        color: #fff;
+    }
+
+    .hero-text {
+        max-width: 720px;
+        margin: 18px 0 0;
+        color: #a7b0c0;
+        font-size: 16px;
+        line-height: 1.7;
+    }
+
+    .hero-panel {
+        padding: 28px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 18px;
+    }
+
+    .hero-panel strong {
+        display: block;
+        color: #fff;
+        font-size: 54px;
+        line-height: 1;
+    }
+
+    .hero-panel span:not(.pulse-dot) {
+        color: #9ca3af;
+        font-weight: 700;
+    }
+
+    .pulse-dot {
+        width: 18px;
+        height: 18px;
+        border-radius: 999px;
+        background: #ef4444;
+        box-shadow: 0 0 0 0 rgba(239,68,68,.7);
+        animation: pulse 1.4s infinite;
+    }
+
+    @keyframes pulse {
+        0% { box-shadow: 0 0 0 0 rgba(239,68,68,.7); }
+        70% { box-shadow: 0 0 0 18px rgba(239,68,68,0); }
+        100% { box-shadow: 0 0 0 0 rgba(239,68,68,0); }
+    }
+
+    .live-toolbar {
+        padding: 16px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 14px;
+        margin-bottom: 18px;
+    }
+
+    .search-box {
+        flex: 1;
+        min-width: 240px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 12px 14px;
+        border-radius: 18px;
+        background: rgba(255,255,255,.06);
+        border: 1px solid rgba(255,255,255,.08);
+        color: #94a3b8;
+    }
+
+    .search-box input {
+        width: 100%;
+        border: 0;
+        outline: 0;
+        background: transparent;
+        color: #fff;
+        font-size: 14px;
+    }
+
+    .toolbar-actions {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+    }
+
+    .filter-chip,
+    .refresh-btn {
+        border: 1px solid rgba(255,255,255,.1);
+        background: rgba(255,255,255,.06);
+        color: #dbeafe;
+        padding: 11px 14px;
+        border-radius: 999px;
+        cursor: pointer;
+        font-weight: 800;
+        transition: .2s ease;
+    }
+
+    .filter-chip:hover,
+    .refresh-btn:hover,
+    .filter-chip.active {
+        transform: translateY(-1px);
+        background: linear-gradient(135deg, #7c3aed, #06b6d4);
+        color: #fff;
+        border-color: transparent;
+    }
+
+    .status-line {
+        min-height: 24px;
+        color: #94a3b8;
+        margin: 8px 4px 18px;
+        font-size: 14px;
+    }
+
+    .live-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+        gap: 18px;
+    }
+
+    .live-card {
+        padding: 18px;
+    }
+
+    .card-top {
+        display: flex;
+        gap: 12px;
+        align-items: center;
+        margin-bottom: 18px;
+    }
+
+    .league-logo,
+    .team-logo,
+    .team-fallback {
+        width: 52px;
+        height: 52px;
+        border-radius: 16px;
+        background: rgba(255,255,255,.08);
+        border: 1px solid rgba(255,255,255,.09);
+        object-fit: contain;
+        padding: 7px;
+    }
+
+    .league-meta {
+        min-width: 0;
+        flex: 1;
+    }
+
+    .league-name {
+        color: #fff;
+        font-weight: 900;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .tournament-name {
+        color: #94a3b8;
+        font-size: 13px;
+        margin-top: 4px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .badge {
+        padding: 7px 10px;
+        border-radius: 999px;
+        font-size: 11px;
+        font-weight: 900;
+        text-transform: uppercase;
+        white-space: nowrap;
+    }
+
+    .badge.running { background: rgba(239,68,68,.16); color: #fecaca; border: 1px solid rgba(239,68,68,.4); }
+    .badge.not_started { background: rgba(59,130,246,.14); color: #bfdbfe; border: 1px solid rgba(59,130,246,.4); }
+    .badge.finished { background: rgba(34,197,94,.14); color: #bbf7d0; border: 1px solid rgba(34,197,94,.4); }
+    .badge.unknown { background: rgba(148,163,184,.14); color: #e2e8f0; border: 1px solid rgba(148,163,184,.35); }
+
+    .teams-row {
+        display: grid;
+        grid-template-columns: minmax(0,1fr) 100px minmax(0,1fr);
+        gap: 12px;
+        align-items: center;
+    }
+
+    .team-box {
+        min-width: 0;
+        text-align: center;
+        border-radius: 22px;
+        padding: 16px 10px;
+        background: rgba(255,255,255,.045);
+        border: 1px solid rgba(255,255,255,.075);
+    }
+
+    .team-logo,
+    .team-fallback {
+        margin: 0 auto 10px;
+    }
+
+    .team-fallback {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: #22d3ee;
+        font-weight: 900;
+        padding: 0;
+    }
+
+    .team-name {
+        color: #fff;
+        font-weight: 900;
+        min-height: 36px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        line-height: 1.2;
+    }
+
+    .team-extra {
+        margin-top: 5px;
+        color: #94a3b8;
+        font-size: 12px;
+    }
+
+    .score-box {
+        text-align: center;
+    }
+
+    .score {
+        font-size: 34px;
+        color: #fff;
+        font-weight: 1000;
+        letter-spacing: -.04em;
+    }
+
+    .bo {
+        display: inline-block;
+        margin-top: 6px;
+        padding: 5px 9px;
+        border-radius: 999px;
+        background: rgba(250,204,21,.12);
+        color: #fde68a;
+        font-size: 12px;
+        font-weight: 900;
+    }
+
+    .info-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0,1fr));
+        gap: 10px;
+        margin-top: 16px;
+    }
+
+    .info-item {
+        padding: 11px 12px;
+        border-radius: 16px;
+        background: rgba(0,0,0,.18);
+        border: 1px solid rgba(255,255,255,.06);
+    }
+
+    .info-label {
+        color: #64748b;
+        font-size: 11px;
+        text-transform: uppercase;
+        letter-spacing: .08em;
+        font-weight: 900;
+    }
+
+    .info-value {
+        color: #e5e7eb;
+        margin-top: 4px;
+        font-size: 13px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .card-actions {
+        display: flex;
+        gap: 10px;
+        margin-top: 16px;
+    }
+
+    .action-link,
+    .disabled-link {
+        flex: 1;
+        text-align: center;
+        text-decoration: none;
+        border-radius: 16px;
+        padding: 12px 10px;
+        font-weight: 900;
+        border: 1px solid rgba(255,255,255,.1);
+    }
+
+    .action-link {
+        color: #fff;
+        background: linear-gradient(135deg, #7c3aed, #06b6d4);
+    }
+
+    .disabled-link {
+        color: #64748b;
+        background: rgba(255,255,255,.04);
+    }
+
+    .empty-state,
+    .error-state {
+        grid-column: 1 / -1;
+        padding: 34px;
+        border-radius: 28px;
+        background: rgba(255,255,255,.05);
+        border: 1px solid rgba(255,255,255,.08);
+        color: #cbd5e1;
+        text-align: center;
+    }
+
+    .error-state { color: #fecaca; }
+
+    @media (max-width: 820px) {
+        .live-hero,
+        .live-toolbar {
+            grid-template-columns: 1fr;
+            display: block;
+        }
+
+        .hero-panel {
+            margin-top: 14px;
+        }
+
+        .toolbar-actions {
+            margin-top: 12px;
+            justify-content: flex-start;
+        }
+
+        .live-grid {
+            grid-template-columns: 1fr;
+        }
+
+        .teams-row {
+            grid-template-columns: 1fr;
+        }
+    }
+</style>
+
+<script>
+    let allMatches = [];
+    let currentFilter = 'all';
+    let searchValue = '';
+    let refreshTimer = null;
+
+    const matchesContainer = document.getElementById('matches');
+    const statusLine = document.getElementById('statusLine');
+    const liveCount = document.getElementById('liveCount');
+    const searchInput = document.getElementById('searchInput');
+
+    document.querySelectorAll('.filter-chip').forEach(button => {
+        button.addEventListener('click', () => {
+            document.querySelectorAll('.filter-chip').forEach(btn => btn.classList.remove('active'));
+            button.classList.add('active');
+            currentFilter = button.dataset.filter;
+            renderMatches();
+        });
+    });
+
+    searchInput.addEventListener('input', event => {
+        searchValue = event.target.value.trim().toLowerCase();
+        renderMatches();
+    });
+
+    async function loadMatches(manual = false) {
+        statusLine.textContent = manual ? 'Обновляю live-матчи...' : 'Загрузка live-матчей...';
+
+        try {
+            const response = await fetch('/api/live-matches/');
+            const result = await response.json();
+
+            if (!response.ok) {
+                throw new Error(result.error || 'Ошибка загрузки PandaScore');
+            }
+
+            allMatches = result.matches || [];
+            liveCount.textContent = allMatches.length;
+            statusLine.textContent = `Последнее обновление: ${new Date().toLocaleTimeString('ru-RU', {hour: '2-digit', minute: '2-digit', second: '2-digit'})}`;
+            renderMatches();
+        } catch (error) {
+            liveCount.textContent = '0';
+            statusLine.textContent = 'Не удалось загрузить live-матчи';
+            matchesContainer.innerHTML = `<div class="error-state">Ошибка: ${escapeHtml(error.message)}</div>`;
+        }
+    }
+
+    function renderMatches() {
+        let matches = [...allMatches];
+
+        if (currentFilter !== 'all') {
+            matches = matches.filter(match => match.status === currentFilter);
+        }
+
+        if (searchValue) {
+            matches = matches.filter(match => {
+                const haystack = [
+                    match.name,
+                    match.videogame?.name,
+                    match.league?.name,
+                    match.serie?.full_name,
+                    match.tournament?.name,
+                    match.team_1?.name,
+                    match.team_1?.acronym,
+                    match.team_2?.name,
+                    match.team_2?.acronym,
+                ].filter(Boolean).join(' ').toLowerCase();
+
+                return haystack.includes(searchValue);
+            });
+        }
+
+        if (!matches.length) {
+            matchesContainer.innerHTML = `<div class="empty-state">Матчи не найдены. Попробуй другой фильтр или обнови страницу.</div>`;
+            return;
+        }
+
+        matchesContainer.innerHTML = matches.map(createMatchCard).join('');
+    }
+
+    function createMatchCard(match) {
+        const team1 = match.team_1;
+        const team2 = match.team_2;
+        const status = match.status || 'unknown';
+        const boText = match.number_of_games ? `BO${match.number_of_games}` : 'BO?';
+        const startTime = formatDate(match.begin_at || match.scheduled_at);
+        const tournamentName = match.tournament?.name || 'Unknown tournament';
+        const serieName = match.serie?.full_name || match.serie?.name || 'Без серии';
+        const leagueName = match.league?.name || 'Unknown league';
+        const gameName = match.videogame?.name || 'Unknown game';
+
+        return `
+            <article class="live-card">
+                <div class="card-top">
+                    ${match.league?.image_url ? `<img class="league-logo" src="${escapeAttr(match.league.image_url)}" alt="${escapeAttr(leagueName)}">` : `<div class="league-logo team-fallback">LH</div>`}
+
+                    <div class="league-meta">
+                        <div class="league-name">${escapeHtml(leagueName)}</div>
+                        <div class="tournament-name">${escapeHtml(tournamentName)}</div>
+                    </div>
+
+                    <div class="badge ${escapeAttr(status)}">${getStatusText(status)}</div>
+                </div>
+
+                <div class="teams-row">
+                    ${renderTeam(team1)}
+
+                    <div class="score-box">
+                        <div class="score">${safeNumber(match.score_1)} : ${safeNumber(match.score_2)}</div>
+                        <div class="bo">${escapeHtml(boText)}</div>
+                    </div>
+
+                    ${renderTeam(team2)}
+                </div>
+
+                <div class="info-grid">
+                    <div class="info-item">
+                        <div class="info-label">Игра</div>
+                        <div class="info-value">${escapeHtml(gameName)}</div>
+                    </div>
+
+                    <div class="info-item">
+                        <div class="info-label">Старт</div>
+                        <div class="info-value">${escapeHtml(startTime)}</div>
+                    </div>
+
+                    <div class="info-item">
+                        <div class="info-label">Серия</div>
+                        <div class="info-value">${escapeHtml(serieName)}</div>
+                    </div>
+
+                    <div class="info-item">
+                        <div class="info-label">Live endpoint</div>
+                        <div class="info-value">${match.endpoint_type ? `${escapeHtml(match.endpoint_type)} · open` : 'Недоступен'}</div>
+                    </div>
+                </div>
+
+                <div class="card-actions">
+                    ${match.stream_url ? `<a class="action-link" href="${escapeAttr(match.stream_url)}" target="_blank" rel="noopener">Смотреть</a>` : `<div class="disabled-link">Нет стрима</div>`}
+                    ${match.endpoint_url ? `<a class="action-link" href="${escapeAttr(match.endpoint_url)}" target="_blank" rel="noopener">Live data</a>` : `<div class="disabled-link">Нет endpoint</div>`}
+                </div>
+            </article>
+        `;
+    }
+
+    function renderTeam(team) {
+        if (!team) {
+            return `
+                <div class="team-box">
+                    <div class="team-fallback">TBD</div>
+                    <div class="team-name">Команда неизвестна</div>
+                    <div class="team-extra">ожидается</div>
+                </div>
+            `;
+        }
+
+        const initials = getInitials(team.name);
+        const extra = team.acronym || team.location || 'команда';
+
+        return `
+            <div class="team-box">
+                ${team.image_url ? `<img class="team-logo" src="${escapeAttr(team.image_url)}" alt="${escapeAttr(team.name)}">` : `<div class="team-fallback">${escapeHtml(initials)}</div>`}
+                <div class="team-name">${escapeHtml(team.name || 'TBD')}</div>
+                <div class="team-extra">${escapeHtml(extra)}</div>
+            </div>
+        `;
+    }
+
+    function getStatusText(status) {
+        if (status === 'running') return 'LIVE';
+        if (status === 'not_started') return 'Скоро';
+        if (status === 'finished') return 'Завершён';
+        if (status === 'cancelled') return 'Отменён';
+        return status || 'unknown';
+    }
+
+    function formatDate(dateString) {
+        if (!dateString) return 'Дата неизвестна';
+
+        const date = new Date(dateString);
+
+        if (Number.isNaN(date.getTime())) {
+            return 'Дата неизвестна';
+        }
+
+        return date.toLocaleString('ru-RU', {
+            day: '2-digit',
+            month: '2-digit',
+            year: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit',
+        });
+    }
+
+    function getInitials(name) {
+        if (!name) return 'TBD';
+
+        return name
+            .trim()
+            .split(/\s+/)
+            .map(part => part[0])
+            .join('')
+            .slice(0, 3)
+            .toUpperCase();
+    }
+
+    function safeNumber(value) {
+        return Number.isFinite(Number(value)) ? Number(value) : 0;
+    }
+
+    function escapeHtml(value) {
+        return String(value ?? '')
+            .replaceAll('&', '&amp;')
+            .replaceAll('<', '&lt;')
+            .replaceAll('>', '&gt;')
+            .replaceAll('"', '&quot;')
+            .replaceAll("'", '&#039;');
+    }
+
+    function escapeAttr(value) {
+        return escapeHtml(value);
+    }
+
+    loadMatches();
+    refreshTimer = setInterval(() => loadMatches(false), 30000);
+</script>
+{% endblock %}
