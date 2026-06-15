@@ -2,7 +2,7 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-    <meta charset="UTF-8">
+>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}LiveHub{% endblock %}</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -27,27 +27,23 @@
             {% url 'live' as live_url %}
 
             <div class="nav-links">
-                <a class="nav-link" href="{% url 'home' %}">Главная</a>
+    <a class="nav-link" href="{% url 'home' %}">Главная</a>
 
-                {% if matches_url %}
-                    <a class="nav-link" href="{{ matches_url }}">Матчи</a>
-                {% endif %}
+    <a class="nav-link" href="/notifications/matches-page/">Матчи</a>
 
-                {% if live_url %}
-                    <a class="nav-link" href="{{ live_url }}">Live</a>
-                {% endif %}
+    <a class="nav-link" href="/notifications/live/">Live</a>
 
-                {% if request.user.is_authenticated %}
-                    <div class="nav-user">
-                        <span class="user-avatar">{{ request.user.username|first|upper }}</span>
-                        <span>{{ request.user.username }}</span>
-                    </div>
-                    <a class="nav-link danger" href="{% url 'signout' %}">Выйти</a>
-                {% else %}
-                    <a class="nav-link" href="{% url 'signin' %}">Войти</a>
-                    <a class="nav-cta" href="{% url 'signup' %}">Создать аккаунт</a>
-                {% endif %}
-            </div>
+    {% if request.user.is_authenticated %}
+        <div class="nav-user">
+            <span class="user-avatar">{{ request.user.username|first|upper }}</span>
+            <span>{{ request.user.username }}</span>
+        </div>
+        <a class="nav-link danger" href="{% url 'signout' %}">Выйти</a>
+    {% else %}
+        <a class="nav-link" href="{% url 'signin' %}">Войти</a>
+        <a class="nav-cta" href="{% url 'signup' %}">Создать аккаунт</a>
+    {% endif %}
+</div>
         </nav>
     </header>
 
